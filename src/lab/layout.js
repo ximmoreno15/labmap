@@ -7,7 +7,7 @@ export const LOCATIONS = [
   { key: 'bench-h', name: 'Bench H', unit: 'SH', where: 'Island 4, right side · chemicals on the overhead oak shelves, starting at the pillar end', photo: '1LdK8Bev6tQfUlq8_f1tTlF7ouUJAsEM5' },
   { key: 'big-yellow-cabinet', name: 'Big Yellow Cabinet', unit: 'BY', where: 'Tall flammables cabinet on the back wall at the end of the aisle between benches F and G, between the incubators and the electrical panel', photo: '1-FqTGDGe5hB9xwhOfIJPAhtN3OOX83a4' },
   { key: 'yellow-cabinet-bench-g', name: 'Yellow Cabinet Bench G', unit: 'YG', where: 'Under the counter on the Bench G side (yellow, single door, labelled “Alcohol”)', photo: '1VCREYUZk8dzcqxBSqjPf_VkaSx9_vmjz' },
-  { key: 'yellow-cabinet-bench-f', name: 'Yellow Cabinet Bench F', unit: 'YF', where: 'Under the counter on the Bench F side (yellow, single door)', photo: '' },
+  { key: 'yellow-cabinet-bench-f', name: 'Yellow Cabinet Bench F', unit: 'YF', where: 'Yellow flammables cabinet under the counter on the Bench F side', photo: '1UIKtcAOdVHgAmMowhFkfEK9jZxVmSq7c' },
   { key: 'yellow-cabinet-bench-h', name: 'Yellow Cabinet Bench H', unit: 'YH', where: 'Under the counter on the Bench H side (yellow, single door)', photo: '136BlYeSpAW3JAxipWC3JqF-bNivfwTag' },
   { key: 'extraction-hood', name: 'Extraction Hood', unit: 'XH', where: 'Inside the second fume hood, on the work surface', photo: '1U-GoyyVpoxwDDVkNu-0-RIFW22cz1qnv' },
   { key: 'hood-corrosives-2', name: 'Extraction Hood Corrosives 2', unit: 'C2', where: 'Cabinet 2, left side under the second fume hood (white, “Corrosives”)', photo: '1A547M3ak-0Mvu7w5aWqqwH1mqLP-f-Dk' },

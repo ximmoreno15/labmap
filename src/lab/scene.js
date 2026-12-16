@@ -383,7 +383,11 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
   /* Render loop. */
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lastNarrow = null;
-  const resize = () => { const W = stage.clientWidth, H = stage.clientHeight; R.setSize(W, H, false); cam.aspect = W / Math.max(H, 1); cam.updateProjectionMatrix(); frame(); const nr = W < 560; if (nr !== lastNarrow) { lastNarrow = nr; drawPills(); } };
+  /* Floating card / bottom sheet covers part of the canvas: shift the view centre into the visible area. */
+  let INSET = { l: 0, b: 0 };
+  const resize = () => { const W = stage.clientWidth, H = stage.clientHeight; R.setSize(W, H, false);
+    if (INSET.l || INSET.b) { cam.aspect = (W + INSET.l) / Math.max(H + INSET.b, 1); cam.setViewOffset(W + INSET.l, H + INSET.b, 0, INSET.b, W, H); } else { cam.aspect = W / Math.max(H, 1); cam.clearViewOffset(); }
+    cam.updateProjectionMatrix(); frame(); const nr = W < 560; if (nr !== lastNarrow) { lastNarrow = nr; drawPills(); } };
   const ro = new ResizeObserver(resize); ro.observe(stage); resize(); cam.position.set(...V3.p);
   let raf = 0;
   const loop = () => {
@@ -402,6 +406,7 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
     setData(records, locNames) { names = locNames || {}; byLoc = {}; records.forEach(r => (byLoc[r.loc] = byLoc[r.loc] || []).push(r)); buildBottles(); recolor(); },
     setState(next) { st = { ...st, ...next }; recolor(); },
     focus,
+    setInset(l, b) { INSET = { l: Math.round(l), b: Math.round(b) }; resize(); },
     home() { flyTo(V3.p, V3.t); },
     plan() { flyTo(VT.p, VT.t); },
     dispose() {

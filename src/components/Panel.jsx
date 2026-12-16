@@ -1,22 +1,22 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { HV, HZ } from '../lab/layout.js';
 import { KIND } from '../lab/scene.js';
 
 const drive = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
-const thumb = id => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w800`;
+const thumb = (id, w = 800) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
+const sortR = a => a.slice().sort((x, y) => HZ.indexOf(x.h) - HZ.indexOf(y.h) || x.p.localeCompare(y.p));
+const LABEL = { Hazardous: 'Hazardous', Caution: 'Caution', Low: 'Low risk' };
 
-function Photo({ id, alt, wide }) {
+function Img({ id, w, alt, className, fallback }) {
   const [failed, setFailed] = useState(false);
-  if (!id) return null;
-  if (failed) return <a className="photo-link" href={drive(id)} target="_blank" rel="noopener noreferrer">Open photo in Drive</a>;
-  return (
-    <a className={`photo${wide ? ' wide' : ''}`} href={drive(id)} target="_blank" rel="noopener noreferrer" title="Open the full photo">
-      <img src={thumb(id)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-    </a>
-  );
+  useEffect(() => setFailed(false), [id]);
+  if (!id || failed) return fallback || null;
+  return <img className={className} src={thumb(id, w)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
-const sortR = a => a.slice().sort((x, y) => HZ.indexOf(x.h) - HZ.indexOf(y.h) || x.p.localeCompare(y.p));
+function Badge({ h }) {
+  return <span className={`badge b-${h}`}><i style={{ background: HV[h] }} />{LABEL[h] || h}</span>;
+}
 
 function Bar({ rs }) {
   const n = rs.length || 1, c = { Hazardous: 0, Caution: 0, Low: 0 };
@@ -24,41 +24,57 @@ function Bar({ rs }) {
   return <div className="bar">{HZ.map(h => <i key={h} style={{ width: `${(c[h] / n) * 100}%`, background: HV[h] }} />)}</div>;
 }
 
-function Item({ r, locName, open, onToggle, onShow }) {
-  const rows = [
-    ['What it is', r.w], ['Handling', r.hd], ['Protection', r.ppe], ['Storage', r.st], ['Label name', r.cn], ['Amount', r.amt],
-    ['Container', r.c ? (r.c.body === 'amber' ? 'amber ' : '') + KIND[r.c.type] : ''], ['Brand', r.br], ['Catalog #', r.cat], ['Lot #', r.lot], ['CAS #', r.cas],
-  ].filter(x => x[1]);
+function Row({ r, sub, onOpen }) {
   return (
-    <div className={`item${open ? ' open hl' : ''}`} id={`it${r.id}`}>
-      <button aria-expanded={open} onClick={onToggle}>
-        <i className="dot" style={{ background: HV[r.h] }} />
-        <span><span className="nm">{r.p}</span><br /><span className="meta">{[locName, r.amt, r.br].filter(Boolean).join(' · ')}</span></span>
-        {r.al && <span className="flag">Check</span>}
-      </button>
-      {open && (
-        <div className="det">
-          <dl>
-            {rows.map(([a, b]) => <Fragment key={a}><dt>{a}</dt><dd>{b}</dd></Fragment>)}
-            {r.n && <div className={`nt${r.al ? ' al' : ''}`}>{r.n}</div>}
-          </dl>
-          <Photo id={r.fid} alt={`Label of ${r.p}`} />
-          {onShow && <p><a href="#" onClick={e => { e.preventDefault(); onShow(); }}>Show it in the model</a></p>}
-        </div>
-      )}
+    <button className="row" onClick={onOpen}>
+      <span className="thumb">
+        <Img id={r.fid} w={160} alt="" fallback={<span className="thumb-ph" style={{ background: HV[r.h] }} />} />
+      </span>
+      <span className="row-txt">
+        <span className="row-name">{r.p}</span>
+        <span className="row-sub">{sub}</span>
+      </span>
+      <span className="row-end">{r.al ? <span className="flag">Check</span> : <i className="dot" style={{ background: HV[r.h] }} />}</span>
+    </button>
+  );
+}
+
+function Detail({ r, locName, onBack, onShow, onLoc }) {
+  const facts = [
+    ['Amount', r.amt], ['Brand', r.br], ['Container', r.c ? (r.c.body === 'amber' ? 'amber ' : '') + KIND[r.c.type] : ''],
+    ['Catalog', r.cat, 1], ['Lot', r.lot, 1], ['CAS', r.cas, 1],
+  ].filter(x => x[1]);
+  const ppe = (r.ppe || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+  return (
+    <div className="detail">
+      <button className="back" onClick={onBack}>← Back</button>
+      <div className="hero">
+        <Img id={r.fid} w={1000} alt={`Label of ${r.p}`} className="hero-img" fallback={<div className="hero-ph">No photo yet</div>} />
+        {r.fid && <a className="hero-open" href={drive(r.fid)} target="_blank" rel="noopener noreferrer">Full photo ↗</a>}
+      </div>
+      <Badge h={r.h} />
+      <h2 className="d-name">{r.p}</h2>
+      {r.cn && r.cn !== r.p && <div className="d-cn">{r.cn}</div>}
+      <div className="d-actions">
+        <button className="btn primary" onClick={onShow}>Show on map</button>
+        {locName && <button className="btn" onClick={onLoc}>{locName}</button>}
+      </div>
+      {r.n && <div className={`note${r.al ? ' al' : ''}`}>{r.n}</div>}
+      {r.w && <section><h3>What it is</h3><p>{r.w}</p></section>}
+      {r.hd && <section><h3>How to handle</h3><p>{r.hd}</p></section>}
+      {ppe.length > 0 && <section><h3>Protection</h3><div className="tags">{ppe.map(p => <span key={p}>{p}</span>)}</div></section>}
+      {r.st && <section><h3>Storage</h3><p>{r.st}</p></section>}
+      {facts.length > 0 && <section><h3>Label info</h3><dl className="facts">{facts.map(([a, b, m]) => <div key={a}><dt>{a}</dt><dd className={m ? 'mono' : ''}>{b}</dd></div>)}</dl></section>}
     </div>
   );
 }
 
 export default function Panel({ inv, error, view, setView, units, openId, setOpenId, select, goHome }) {
   const ref = useRef(null);
-  useEffect(() => {
-    if (openId != null) document.getElementById(`it${openId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    else if (ref.current) ref.current.scrollTop = 0;
-  }, [openId, view.sel]);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; }, [openId, view.sel, view.q, view.hz, view.onlyAlerts]);
 
-  if (error) return <aside className="panel"><div className="empty">The inventory did not load ({error}). Reload the page to try again.</div></aside>;
-  if (!inv) return <aside className="panel"><div className="empty">Loading…</div></aside>;
+  if (error) return <div className="sheet-body" ref={ref}><div className="empty">The inventory did not load ({error}). Reload the page to try again.</div></div>;
+  if (!inv) return <div className="sheet-body" ref={ref}><div className="empty">Loading the lab…</div></div>;
 
   const { records, locs, supplies } = inv;
   const passes = r => (view.hz === 'all' || r.h === view.hz) && (!view.onlyAlerts || r.al) && (!view.q || r.s.includes(view.q));
@@ -66,23 +82,26 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
   const unitForLoc = loc => units.find(u => u.chem === loc);
   const recsOf = u => (u?.chem ? records.filter(r => r.loc === u.chem) : []);
   const nameOf = u => (u?.chem && locs[u.chem]?.name) || u?.name;
-  const toggle = id => setOpenId(openId === id ? null : id);
-  const item = (r, withLoc) => { const u = unitForLoc(r.loc); return <Item key={r.id} r={r} locName={withLoc ? locs[r.loc]?.name : ''} open={openId === r.id} onToggle={() => toggle(r.id)} onShow={u ? () => select(u.key, r.id) : null} />; };
   const openLoc = key => { const u = unitForLoc(key); select(u ? u.key : `loc:${key}`); };
+  const openRec = r => { const u = unitForLoc(r.loc); if (u) select(u.key, r.id); else { setView(v => ({ ...v, sel: `loc:${r.loc}` })); setOpenId(r.id); } };
+  const row = (r, withLoc) => <Row key={r.id} r={r} sub={[withLoc && locs[r.loc]?.name, r.amt, r.br].filter(Boolean).join(' · ') || LABEL[r.h]} onOpen={() => openRec(r)} />;
   const filtering = view.q || view.hz !== 'all' || view.onlyAlerts;
+  const equip = units.filter(u => u.equip).sort((a, b) => (a.code || 'zz').localeCompare(b.code || 'zz') || a.name.localeCompare(b.name));
+  const eqRow = e => <button key={e.key} className="row slim" onClick={() => select(e.key)}><span className="ico">⌂</span><span className="row-txt"><span className="row-name">{e.name}</span><span className="row-sub">{[e.code, e.where].filter(Boolean).join(' · ')}</span></span></button>;
+  const eqSel = view.sel && units.find(u => u.equip && u.key === view.sel);
+  const rec = openId != null && records.find(r => r.id === openId);
   let body;
 
-  const equip = units.filter(u => u.equip).sort((a, b) => (a.code || 'zz').localeCompare(b.code || 'zz') || a.name.localeCompare(b.name));
-  const eqRow = e => <div key={e.key} className="lrow" onClick={() => select(e.key)}><span>{e.name}</span><em>{e.code || e.where}</em></div>;
-  const eqSel = view.sel && units.find(u => u.equip && u.key === view.sel);
-
-  if (eqSel) {
+  if (rec) {
+    const u = unitForLoc(rec.loc);
+    body = <Detail r={rec} locName={locs[rec.loc]?.name} onBack={() => setOpenId(null)} onShow={() => u && select(u.key, rec.id)} onLoc={() => { setOpenId(null); openLoc(rec.loc); }} />;
+  } else if (eqSel) {
     body = (
       <>
-        <button className="back" onClick={goHome}>← All locations</button>
+        <button className="back" onClick={goHome}>← Home</button>
+        <div className="kicker">Equipment{eqSel.code && ` · ${eqSel.code}`}</div>
         <h2>{eqSel.name}</h2>
-        <div className="where">{[eqSel.code && `Asset ${eqSel.code}`, eqSel.where].filter(Boolean).join(' · ')}</div>
-        <div className="empty">Equipment. No chemicals are stored here.</div>
+        <p className="muted">{eqSel.where}. No chemicals are stored here.</p>
       </>
     );
   } else if (view.sel) {
@@ -92,42 +111,39 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
     const count = k => all.filter(r => r.h === k).length;
     body = (
       <>
-        <button className="back" onClick={goHome}>← All locations</button>
+        <button className="back" onClick={goHome}>← Home</button>
+        {loc?.photo && <div className="cover"><Img id={loc.photo} w={900} alt={`Photo of ${nameOf(u)}`} className="hero-img" /></div>}
+        <div className="kicker">Location</div>
         <h2>{nameOf(u)}</h2>
-        <div className="where">{loc?.where || u?.where}{lk && ' · not in the 3D model yet'}</div>
-        <Photo id={loc?.photo} alt={`Photo of ${nameOf(u)}`} wide />
+        <p className="muted">{loc?.where || u?.where}{lk && ' · not in the 3D model yet'}</p>
         {all.length > 0 && <>
-          <div className="big">
+          <div className="stats">
             <div><b>{all.length}</b><small>chemicals</small></div>
-            <div><b style={{ color: 'var(--haz)' }}>{count('Hazardous')}</b><small>hazardous</small></div>
+            <div><b className="t-haz">{count('Hazardous')}</b><small>hazardous</small></div>
             <div><b>{all.filter(r => r.al).length}</b><small>to check</small></div>
           </div>
           <Bar rs={all} />
         </>}
-        {sup && <><h3>Supplies here</h3><div className="sup">{sup.map(s => <span key={s}>{s}</span>)}</div></>}
-        {(view.sel === 'SF' || view.sel === 'SG' || view.sel === 'SH') && <p className="where">More chemicals in the yellow cabinet under this counter.</p>}
-        {all.length > 0 && <>
-          <h3>{rs.length === all.length ? 'Chemicals' : `${rs.length} of ${all.length} chemicals match`}</h3>
-          {rs.length ? rs.map(r => item(r)) : <div className="empty">Nothing matches the filters.</div>}
-        </>}
-        {!all.length && !sup && <div className="empty">No chemicals recorded here.</div>}
+        {sup && <section><h3>Supplies here</h3><div className="tags">{sup.map(s => <span key={s}>{s}</span>)}</div></section>}
+        {(view.sel === 'SF' || view.sel === 'SG' || view.sel === 'SH') && <p className="muted">More chemicals in the yellow cabinet under this counter.</p>}
+        {all.length > 0 && <section>
+          <h3>{rs.length === all.length ? 'Chemicals' : `${rs.length} of ${all.length} match`}</h3>
+          {rs.length ? rs.map(r => row(r)) : <div className="empty">Nothing matches the filters.</div>}
+        </section>}
+        {!all.length && !sup && <div className="empty">No chemicals recorded here yet.</div>}
       </>
     );
   } else if (filtering) {
     const rs = sortR(records.filter(passes));
     const supHits = view.q ? units.filter(u => u.letter && supplies[u.letter]?.some(s => s.toLowerCase().includes(view.q))) : [];
     const eqHits = view.q ? equip.filter(e => `${e.name} ${e.code}`.toLowerCase().includes(view.q)) : [];
-    const groups = {}; rs.forEach(r => (groups[r.loc] = groups[r.loc] || []).push(r));
     body = (
       <>
-        <h2>{rs.length} chemical{rs.length === 1 ? '' : 's'}</h2>
-        <div className="where">{[view.q && `matching “${view.q}”`, view.hz !== 'all' && view.hz.toLowerCase(), view.onlyAlerts && 'flagged to check'].filter(Boolean).join(' · ')}</div>
-        {supHits.length > 0 && <>
-          <h3>Supplies</h3>
-          {supHits.map(u => <div key={u.key} className="lrow" onClick={() => select(u.key)}><span>{supplies[u.letter].filter(s => s.toLowerCase().includes(view.q)).join(', ')}</span><em>{u.name}</em></div>)}
-        </>}
-        {eqHits.length > 0 && <><h3>Equipment</h3>{eqHits.map(eqRow)}</>}
-        {Object.keys(groups).length ? Object.entries(groups).map(([l, g]) => <div key={l}><div className="grp lnk" onClick={() => openLoc(l)}>{locs[l]?.name || l} · {g.length}</div>{g.map(r => item(r))}</div>) : <div className="empty">No chemicals match.</div>}
+        <div className="kicker">{[view.q && `“${view.q}”`, view.hz !== 'all' && LABEL[view.hz], view.onlyAlerts && 'to check'].filter(Boolean).join(' · ')}</div>
+        <h2>{rs.length} result{rs.length === 1 ? '' : 's'}</h2>
+        {eqHits.length > 0 && <section><h3>Equipment</h3>{eqHits.map(eqRow)}</section>}
+        {supHits.length > 0 && <section><h3>Supplies</h3>{supHits.map(u => <button key={u.key} className="row slim" onClick={() => select(u.key)}><span className="ico">▦</span><span className="row-txt"><span className="row-name">{supplies[u.letter].filter(s => s.toLowerCase().includes(view.q)).join(', ')}</span><span className="row-sub">{u.name}</span></span></button>)}</section>}
+        {rs.length ? <section><h3>Chemicals</h3>{rs.map(r => row(r, true))}</section> : <div className="empty">No chemicals match. Try a shorter word, a brand or a CAS number.</div>}
       </>
     );
   } else {
@@ -136,24 +152,35 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
     const byLoc = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
     body = (
       <>
-        <h2>Inventory at a glance</h2>
-        <div className="where">Click a bench, cabinet or bottle in the model.</div>
-        <div className="big">
+        <div className="kicker">Room 0458.1</div>
+        <h2>Find any chemical</h2>
+        <p className="muted">Search above, or tap a cabinet, bench or bottle on the map.</p>
+        <div className="stats">
           <div><b>{records.length}</b><small>chemicals</small></div>
-          <div><b style={{ color: 'var(--haz)' }}>{records.filter(r => r.h === 'Hazardous').length}</b><small>hazardous</small></div>
+          <div><b className="t-haz">{records.filter(r => r.h === 'Hazardous').length}</b><small>hazardous</small></div>
           <div><b>{al.length}</b><small>to check</small></div>
         </div>
-        <h3>By location</h3>
-        {byLoc.map(k => { const rs = records.filter(r => r.loc === k); return <div key={k} className="lrow" onClick={() => openLoc(k)}><span>{locs[k]?.name || k}</span><em>{rs.length}</em><Bar rs={rs} /></div>; })}
-        <h3>Needs attention</h3>
-        <p className="where">Storage problems, expired or damaged containers and labels to fix.</p>
-        {sortR(al).slice(0, 12).map(r => item(r, true))}
-        {al.length > 12 && <p><button className="chip" onClick={() => setView(v => ({ ...v, onlyAlerts: true }))}>See all {al.length}</button></p>}
-        <h3>Equipment</h3>
-        <p className="where">Click a name to find it in the model.</p>
-        {equip.map(eqRow)}
+        <section>
+          <h3>Places</h3>
+          <div className="places">
+            {byLoc.map(k => { const rs = records.filter(r => r.loc === k); return (
+              <button key={k} className="place" onClick={() => openLoc(k)}>
+                <span className="place-img"><Img id={locs[k]?.photo} w={400} alt="" fallback={<span className="place-ph" />} /></span>
+                <span className="place-name">{locs[k]?.name || k}</span>
+                <span className="place-n">{rs.length} chemicals</span>
+                <Bar rs={rs} />
+              </button>
+            ); })}
+          </div>
+        </section>
+        {al.length > 0 && <section>
+          <h3>Needs attention</h3>
+          {sortR(al).slice(0, 8).map(r => row(r, true))}
+          {al.length > 8 && <button className="btn wide" onClick={() => setView(v => ({ ...v, onlyAlerts: true }))}>See all {al.length}</button>}
+        </section>}
+        <section><h3>Equipment</h3>{equip.map(eqRow)}</section>
       </>
     );
   }
-  return <aside className="panel" ref={ref}>{body}</aside>;
+  return <div className="sheet-body" ref={ref}>{body}</div>;
 }

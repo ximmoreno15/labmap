@@ -25,11 +25,12 @@ export default function Stage({ inv, view, setView, sceneRef, onSelect, onUnits 
       <canvas ref={canvas} className="gl" />
       <div className="labels" ref={labels} />
       <div className="views">
-        <button className="chip" onClick={() => sceneRef.current?.home()}>3D view</button>
-        <button className="chip" onClick={() => sceneRef.current?.plan()}>Plan view</button>
-        <button className="chip" aria-pressed={!view.real} onClick={() => setView(v => ({ ...v, real: !v.real }))}>Hazard colors</button>
+        <button className="chip" onClick={() => sceneRef.current?.home()}>3D</button>
+        <button className="chip" onClick={() => sceneRef.current?.plan()}>Plan</button>
+        <button className="chip" aria-pressed={!view.real} onClick={() => setView(v => ({ ...v, real: !v.real }))}>Hazard view</button>
       </div>
-      <div className="legend">
+      <details className="legend">
+        <summary>Legend</summary>
         {view.real ? (
           <>
             <span><i className="dot ring" style={{ background: '#f5f4ef' }} />Plastic jar · powder</span>
@@ -38,7 +39,7 @@ export default function Stage({ inv, view, setView, sceneRef, onSelect, onUnits 
             <span className="muted">Ring at the base: {HZ.map(h => <i key={h} className="dot" title={h} style={{ background: HV[h] }} />)} hazard</span>
           </>
         ) : HZ.map(h => <span key={h}><i className="dot" style={{ background: HV[h] }} />{h}</span>)}
-      </div>
+      </details>
       <div className="tip" ref={tip} hidden />
     </div>
   );

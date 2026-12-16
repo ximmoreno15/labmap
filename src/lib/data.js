@@ -37,7 +37,7 @@ async function fromFile() {
 
 export async function loadInventory() {
   if (supabase) {
-    try { return await fromSupabase(); } catch (e) { console.error('Supabase failed, using the bundled inventory', e); }
+    try { return await Promise.race([fromSupabase(), new Promise((_, no) => setTimeout(() => no(new Error('Supabase timed out')), 6000))]); } catch (e) { console.error('Supabase failed, using the bundled inventory', e); }
   }
   return fromFile();
 }
