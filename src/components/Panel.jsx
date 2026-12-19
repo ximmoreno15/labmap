@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HV, HZ } from '../lab/layout.js';
+import { BENCH_INFO, HV, HZ, benchWords } from '../lab/layout.js';
 import { KIND } from '../lab/scene.js';
 
 const drive = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
@@ -124,6 +124,12 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
           </div>
           <Bar rs={all} />
         </>}
+        {u?.letter && BENCH_INFO[u.letter] && (() => { const b = BENCH_INFO[u.letter]; return <>
+          {b.shelf && <section><h3>Shelf label</h3><p>{b.shelf}</p></section>}
+          {b.equipment?.length > 0 && <section><h3>On the counter</h3><div className="tags">{b.equipment.map(x => <span key={x}>{x}</span>)}</div></section>}
+          {b.drawers?.length > 0 && <section><h3>Drawers</h3><div className="tags">{b.drawers.map(x => <span key={x}>{x}</span>)}</div></section>}
+          {b.below?.length > 0 && <section><h3>Under the counter</h3><div className="tags">{b.below.map(x => <span key={x}>{x}</span>)}</div></section>}
+        </>; })()}
         {sup && <section><h3>Supplies here</h3><div className="tags">{sup.map(s => <span key={s}>{s}</span>)}</div></section>}
         {(view.sel === 'SF' || view.sel === 'SG' || view.sel === 'SH') && <p className="muted">More chemicals in the yellow cabinet under this counter.</p>}
         {all.length > 0 && <section>
@@ -135,14 +141,15 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
     );
   } else if (filtering) {
     const rs = sortR(records.filter(passes));
-    const supHits = view.q ? units.filter(u => u.letter && supplies[u.letter]?.some(s => s.toLowerCase().includes(view.q))) : [];
+    const words = u => [...new Set([...(supplies[u.letter] || []), ...benchWords(u.letter)])];
+    const supHits = view.q ? units.filter(u => u.letter && words(u).some(s => s.toLowerCase().includes(view.q))) : [];
     const eqHits = view.q ? equip.filter(e => `${e.name} ${e.code}`.toLowerCase().includes(view.q)) : [];
     body = (
       <>
         <div className="kicker">{[view.q && `“${view.q}”`, view.hz !== 'all' && LABEL[view.hz], view.onlyAlerts && 'to check'].filter(Boolean).join(' · ')}</div>
-        <h2>{rs.length} result{rs.length === 1 ? '' : 's'}</h2>
+        <h2>{rs.length + supHits.length + eqHits.length} result{rs.length + supHits.length + eqHits.length === 1 ? '' : 's'}</h2>
         {eqHits.length > 0 && <section><h3>Equipment</h3>{eqHits.map(eqRow)}</section>}
-        {supHits.length > 0 && <section><h3>Supplies</h3>{supHits.map(u => <button key={u.key} className="row slim" onClick={() => select(u.key)}><span className="ico">▦</span><span className="row-txt"><span className="row-name">{supplies[u.letter].filter(s => s.toLowerCase().includes(view.q)).join(', ')}</span><span className="row-sub">{u.name}</span></span></button>)}</section>}
+        {supHits.length > 0 && <section><h3>Supplies & equipment at benches</h3>{supHits.map(u => <button key={u.key} className="row slim" onClick={() => select(u.key)}><span className="ico">▦</span><span className="row-txt"><span className="row-name">{words(u).filter(s => s.toLowerCase().includes(view.q)).join(', ')}</span><span className="row-sub">{u.name}</span></span></button>)}</section>}
         {rs.length ? <section><h3>Chemicals</h3>{rs.map(r => row(r, true))}</section> : <div className="empty">No chemicals match. Try a shorter word, a brand or a CAS number.</div>}
       </>
     );

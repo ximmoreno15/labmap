@@ -16,6 +16,17 @@ export const LOCATIONS = [
   { key: 'hood-flammables', name: 'Extraction Hood Flamables', unit: 'XF', where: 'Cabinet 1, right side under the same fume hood (white, “Flammable”)', photo: '12QjALvx7IgyIjmbdNLKS9EPmTLmrYBB3' },
 ];
 
+/* What the lab photos show at each aisle: the label on the pillar shelf, the equipment on the counter and the drawer labels. */
+export const BENCH_INFO = {
+  A: { equipment: ['Vortex mixer', 'Dry bath incubator (Boekel)', 'Thermal shaker (Lab-Line)'], drawers: ['5 mL microtubes', 'Falcon tubes 15 mL / 50 mL'], below: ['Purple nitrile gloves (Halyard)'] },
+  B: { shelf: 'Glassware, gloves, masks', equipment: ['Benchtop centrifuge (Thermo)', 'Freeze dryer (lyophilizer) with vacuum pump', 'Lab oven (do not take out the thermometer)', 'Power supply', 'Wall cabinet'], drawers: ['Autoclave supplies', 'Serological pipettes'], below: ['Pipette tip boxes'] },
+  C: { shelf: 'Parafilm & Eppendorfs', equipment: ['Microcentrifuge (Sorvall Legend Micro)', 'Vacuum desiccator', 'Gas cylinder', 'Paper towel dispenser'], drawers: ['Parafilm', 'Eppendorfs'] },
+  E: { shelf: 'Micropipette tips', equipment: ['Universal testing machine (Instron) with computer'], drawers: ['Vials'], below: ['Cryotube vials (Nunc)'] },
+  F: { shelf: 'Petri dishes & weigh plates', equipment: ['Mini incubator (VWR)', 'Vacuum oven (Fisher Isotemp 280A)', 'Mini centrifuge'], drawers: ['Small glassware', 'Kimwipes'] },
+  G: { equipment: ['Spin coater', 'Analytical balance (clean after use)', 'Paper towel dispenser'], drawers: ['Stuff for pipettor', 'Stericups'], below: ['Yellow flammables cabinet'] },
+};
+export const benchWords = L => { const b = BENCH_INFO[L]; return b ? [b.shelf, ...(b.equipment || []), ...(b.drawers || []), ...(b.below || [])].filter(Boolean) : []; };
+
 export const SUPPLIES = {
   A: ['Gloves', 'Parafilm', 'Falcon tubes', 'T75 / T175 flasks'],
   B: ['Tips', 'Aluminum foil', 'Serological pipettes', 'T75 / T175 flasks'],
