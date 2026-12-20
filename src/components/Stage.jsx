@@ -10,7 +10,7 @@ export default function Stage({ inv, view, setView, sceneRef, onSelect, onUnits 
   useEffect(() => {
     const s = createLabScene({ stage: stage.current, canvas: canvas.current, labelsEl: labels.current, tipEl: tip.current, onSelect: (k, id) => selectRef.current(k, id) });
     sceneRef.current = s;
-    onUnits([...s.units, ...s.equipment.map(e => ({ ...e, equip: true }))]);
+    onUnits([...s.units, ...s.equipment.map(e => ({ ...e, equip: true })), ...s.drawers.map(d => ({ ...d, drawer: true }))]);
     return () => { s.dispose(); sceneRef.current = null; };
   }, [sceneRef, onUnits]);
 

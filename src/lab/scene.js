@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { HZ, LOCATIONS } from './layout.js';
+import { BENCH_INFO, HZ, LOCATIONS } from './layout.js';
 
 /* Units are feet: x runs along the row of benches, z from the equipment wall toward the windows. */
 const IX = [0, 12, 24, 36.1, 48.2, 60.2, 72.3], IW = 5.67, Z0 = 8.3, Z1 = 33.3, CH = 3, SZ0 = Z0 + 3.4, LV = [CH + 1.4, CH + 2.7, CH + 4];
@@ -167,8 +167,8 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
   [5, 6, 7].forEach(y => { box(TB0, y - .06, .02, TB1, y, 1.1, mat('shelf')); let x = TB0 + .1; while (x < TB1 - .8) { const w = .6 + rnd() * .5; box(x, y, .1, x + w, y + .7, 1, mat(rnd() < .8 ? 'boxw' : 'box')); x += w + .05; } });
   tip(box(px(990), 0, .2, px(1050), 2.3, 2.2, mat('dark')), 'SZ019 · Laser cutter'); tip(box(px(990) + .1, 2.3, .3, px(1050) - .1, 3.3, 2.1, mat('blue')), 'SZ019 · Laser cutter');
   tip(box(px(1057), 0, .2, px(1167), 2.3, 2.4, mat('dark')), 'HS015 · Universal laser cutter'); tip(box(px(1057) + .1, 2.3, .3, px(1167) - .1, 3.4, 2.3, mat('red')), 'HS015 · Universal laser cutter');
-  [['SZ022', 'PCR instrument', 128, 232, 680, 720, 1], ['SZ008', 'Equipment SZ008', 128, 180, 780, 928, 1.1], ['SZ009', 'Equipment SZ009', 188, 233, 780, 815, 1], ['SZ010', 'Equipment SZ010', 188, 233, 855, 905, 1], ['SZ004', 'Equipment SZ004', 346, 412, 760, 788, 1], ['SZ001', 'Equipment SZ001', 587, 640, 680, 720, 1.2], ['SZ035', 'Microscope Olympus CKX31', 565, 605, 740, 780, 1.2], ['SZ037', 'Microscope station with PC', 562, 623, 845, 970, 1.2], ['SZ006', 'Equipment SZ006', 617, 679, 975, 1057, 1], ['SZ003', 'Equipment SZ003', 780, 832, 760, 845, 1.1], ['SZ002', 'Equipment SZ002', 780, 830, 875, 920, 1], ['SZ033', '3D printer and sample prep station', 992, 1043, 740, 792, 1.2], ['SZ023', 'Plate reader SpectraMax M3', 998, 1040, 878, 920, 1.1]]
-    .forEach(([c, n, a, b, y0, y1, h]) => tip(box(px(a) + .05, CH, pz(y0) + .05, px(b) - .05, CH + h, pz(y1) - .05, mat('equip')), c + ' · ' + n));
+  const ISL_EQ = [['SZ022', 'PCR instrument', 128, 232, 680, 720, 1], ['SZ008', 'Equipment SZ008', 128, 180, 780, 928, 1.1], ['SZ009', 'Equipment SZ009', 188, 233, 780, 815, 1], ['SZ010', 'Equipment SZ010', 188, 233, 855, 905, 1], ['SZ004', 'Equipment SZ004', 346, 412, 760, 788, 1], ['SZ001', 'Equipment SZ001', 587, 640, 680, 720, 1.2], ['SZ035', 'Microscope Olympus CKX31', 565, 605, 740, 780, 1.2], ['SZ037', 'Microscope station with PC', 562, 623, 845, 970, 1.2], ['SZ006', 'Equipment SZ006', 617, 679, 975, 1057, 1], ['SZ003', 'Equipment SZ003', 780, 832, 760, 845, 1.1], ['SZ002', 'Equipment SZ002', 780, 830, 875, 920, 1], ['SZ033', '3D printer and sample prep station', 992, 1043, 740, 792, 1.2], ['SZ023', 'Plate reader SpectraMax M3', 998, 1040, 878, 920, 1.1]];
+  ISL_EQ.forEach(([c, n, a, b, y0, y1, h]) => tip(box(px(a) + .05, CH, pz(y0) + .05, px(b) - .05, CH + h, pz(y1) - .05, mat('equip')), c + ' · ' + n));
 
   /* Cabinets are built facing +z in a local frame, then turned to face the aisle. */
   function cabinet(face, x0, z0, x1, z1, y0, y1, m, shelves, label, doors) {
@@ -231,11 +231,94 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
     const p = box(x0, y0, z0, x1, y1, z1, pickMat, false, u.par); p.userData = { unit: u }; u.pickMesh = p;
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x1 - x0 + .2, y1 - y0 + .3, z1 - z0 + .2)), new THREE.LineBasicMaterial({ color: 0x1f4fd8 })); e.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); e.visible = false; u.par.add(e); u.edge = e;
   });
+
+  /* Aisle details from the lab photos: pillar shelf labels, labelled drawers and the equipment on each bench counter. */
+  const plate = (lines, fg, bg, w = 256, h = 128) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach(([t, sz, y, wt = 700]) => { g.font = `${wt} ${sz}px Inter,Arial,sans-serif`; let f = sz; while (g.measureText(t).width > w - 16 && f > 10) { f--; g.font = `${wt} ${f}px Inter,Arial,sans-serif`; } g.fillText(t, w / 2, y); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const face = (t, w, h, x, y, z, ry, extra = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(x, y, z); m.rotation.y = ry; S.add(m); Object.assign(m.userData, extra); return m; };
+  const occ = ISL_EQ.map(([, , a, b, y0, y1]) => [px(a), px(b), pz(y0), pz(y1)]);
+  const drawerTex = label => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#c99a62'; g.fillRect(0, 0, 256, 96); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(2, 2, 252, 92); g.fillStyle = '#d9dcde'; g.fillRect(78, 18, 100, 9); g.fillStyle = '#fff'; g.fillRect(58, 42, 140, 36); g.fillStyle = '#222'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = 20; g.font = `600 ${f}px Inter,Arial,sans-serif`; while (g.measureText(label).width > 132 && f > 9) { f--; g.font = `600 ${f}px Inter,Arial,sans-serif`; } g.fillText(label, 128, 61); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const cylinder = (r, h, x, y, z, m, t) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), m); c.position.set(x, y + h / 2, z); c.castShadow = true; c.receiveShadow = true; S.add(c); if (t) tip(c, t); return c; };
+  mat('steel', { color: 0xc9ccce, roughness: .3, metalness: .6 }); mat('acryl', { color: 0xdbe8ee, transparent: true, opacity: .35, roughness: .1 }); mat('ink', { color: 0x2b2f33, roughness: .5 }); mat('beige', { color: 0xe8e1cc, roughness: .7 }); mat('gasy', { color: 0xe6c21c, roughness: .5, metalness: .2 }); mat('gasg', { color: 0x3f5e44, roughness: .5, metalness: .2 });
+  /* Each model draws one piece of equipment in a local frame: u runs along the counter (z), v from the counter edge inwards, y up. */
+  const MODELS = {
+    'Vortex mixer': [.55, .5, (B) => { B(0, 0, 0, .55, .5, .18, 'white'); B(.12, .18, .1, .43, .4, .32, 'white'); }],
+    'Dry bath incubator (Boekel)': [.8, .9, (B) => { B(0, 0, 0, .8, .9, .3, 'white'); B(.1, .15, .3, .7, .75, .36, 'steel'); }],
+    'Thermal shaker (Lab-Line)': [1.2, 1.1, (B) => { B(0, 0, 0, 1.2, 1.1, .45, 'ink'); B(-.05, -.05, .45, 1.25, 1.15, .52, 'steel'); }],
+    'Benchtop centrifuge (Thermo)': [2.4, 2, (B) => { B(0, 0, 0, 2.4, 2, 1.15, 'white'); B(.1, -.01, .6, 1.7, .02, .95, 'blue'); }],
+    'Freeze dryer (lyophilizer) with vacuum pump': [2.6, 1.9, (B, C) => { B(0, 0, 0, .8, .7, .6, 'blue'); B(.9, 0, 0, 2.6, 1.9, 1.3, 'white'); B(1.9, -.01, .3, 2.6, .02, 1.2, 'blue'); C(.45, 1.5, 1.3, 1.6, .95, 'acryl'); C(.07, .8, .2, .9, 1.4, 'steel'); }],
+    'Lab oven (do not take out the thermometer)': [1.6, 1.6, (B) => { B(0, 0, 0, 1.6, 1.6, 1.8, 'panel'); B(.05, -.01, 0, 1.55, .02, .4, 'ink'); }],
+    'Power supply': [.6, .8, (B) => { B(0, 0, 0, .6, .8, .4, 'white'); }],
+    'Microcentrifuge (Sorvall Legend Micro)': [1.1, 1.4, (B) => { B(0, 0, 0, 1.1, 1.4, .85, 'white'); }],
+    'Vacuum desiccator': [1, 1, (B, C) => { C(.5, .5, 0, .5, .85, 'acryl'); }],
+    'Universal testing machine (Instron) with computer': [2.4, 1.5, (B) => { B(0, .2, 0, 1.5, 1.4, .45, 'ink'); B(.55, .5, .45, 1.0, .95, 3.6, 'white'); B(.55, .45, 3.6, 1.0, 1.0, 3.9, 'ink'); B(.6, .6, .9, .95, .85, 1.0, 'steel'); B(1.7, .8, 0, 2.3, 1.0, .9, 'ink'); B(1.6, .85, .9, 2.4, .9, 1.9, 'ink'); }],
+    'Vacuum oven (Fisher Isotemp 280A)': [1.6, 1.6, (B) => { B(0, 0, 0, 1.6, 1.6, 1.5, 'white'); B(.25, -.01, .3, 1.35, .02, 1.25, 'glass2'); }],
+    'Mini incubator (VWR)': [1.4, 1.4, (B) => { B(.1, .1, 1.5, 1.5, 1.5, 2.5, 'white'); B(.3, .09, 1.85, 1.3, .11, 2.4, 'glass2'); }],
+    'Mini centrifuge': [.5, .5, (B, C) => { C(.25, .25, 0, .22, .35, 'white'); }],
+    'Plasma cleaner (Harrick)': [1.5, 1.5, (B, C) => { B(0, 0, 0, 1.5, 1.5, .95, 'ink'); C(.6, .02, .2, .32, .55, 'steel'); B(1.15, -.01, .25, 1.4, .02, .45, 'blue'); }],
+    'Vacuum pump': [.9, .7, (B, C) => { B(0, 0, 0, .9, .7, .55, 'white'); C(.45, .35, .55, .12, .2, 'steel'); }],
+    'Spin coater': [1.2, 1.2, (B, C) => { C(.6, .6, 0, .55, .55, 'white'); C(.6, .6, .55, .4, .25, 'acryl'); }],
+    'Analytical balance (clean after use)': [.9, 1.1, (B) => { B(0, 0, 0, .9, 1.1, .3, 'white'); B(.08, .25, .3, .82, 1.05, 1.0, 'acryl'); }],
+  };
+  /* Drawers slide out when selected and show what they hold. Local frame: u along the counter (z), v from the drawer front inwards, y from the tray floor. */
+  const DRAWERS = [];
+  mat('tube', { color: 0xf4f6f6, transparent: true, opacity: .8, roughness: .3 }); mat('tipbox', { color: 0x2f6fd0, roughness: .5 }); mat('orange', { color: 0xe8792b, roughness: .5 }); mat('kgreen', { color: 0x2e8a4f, roughness: .6 }); mat('tray', { color: 0xb98a55, roughness: .8 }); mat('tape', { color: 0xe9e4d2, roughness: .7 });
+  const fillDrawer = (label, P, Cyl, Lay) => {
+    const t = label.toLowerCase();
+    if (/falcon/.test(t)) { for (let r = 0; r < 2; r++) for (let k = 0; k < 6; k++) { const u = -.6 + k * .24, v = .15 + r * .6; Lay(u, v, .06, .06, .5, r ? 'orange' : 'tube'); } return; }
+    if (/eppendorf|microtube|vial|cryo/.test(t)) { P(-.68, .08, 0, .68, 1.2, .05, 'white'); for (let r = 0; r < 5; r++) for (let k = 0; k < 8; k++) { const u = -.56 + k * .16, v = .18 + r * .22; Cyl(u, v, .05, .035, .15, 'tube'); Cyl(u, v, .2, .04, .03, ['blue', 'orange', 'kgreen', 'white'][(r + k) % 4]); } return; }
+    if (/parafilm/.test(t)) { [[-.4, .3], [.05, .3], [-.4, .8], [.05, .8]].forEach(([u, v]) => { P(u, v - .18, 0, u + .38, v + .18, .3, 'white'); }); Lay(.5, .3, .2, .1, .5, 'tape'); return; }
+    if (/serological/.test(t)) { for (let k = 0; k < 14; k++) Lay(-.65 + k * .09, .6, .02, .015, 1.15, k % 3 ? 'tube' : 'orange', true); return; }
+    if (/micropipette/.test(t)) { for (let k = 0; k < 4; k++) { const u = -.5 + k * .33; Lay(u, .45, .06, .045, .6, k % 2 ? 'steel' : 'white'); Lay(u, .95, .03, .02, .3, 'ink'); } return; }
+    if (/tip/.test(t)) { [[-.62, .1], [-.05, .1], [-.62, .7], [-.05, .7]].forEach(([u, v]) => { P(u, v, 0, u + .52, v + .45, .12, 'tipbox'); P(u, v, .12, u + .52, v + .45, .3, 'acryl'); }); return; }
+    if (/kimwipe/.test(t)) { [[-.65, .1], [-.05, .1], [-.65, .65], [-.05, .65]].forEach(([u, v]) => { P(u, v, 0, u + .55, v + .45, .25, 'white'); P(u + .02, v - .005, .08, u + .53, v + .002, .16, 'kgreen'); }); return; }
+    if (/autoclave/.test(t)) { P(-.65, .1, 0, .15, 1.15, .14, 'white'); P(-.6, .15, .14, .1, 1.1, .2, 'tape'); [-.05, .2, .45].forEach((u, k) => Cyl(.45, .25 + k * .3, 0, .13, .08, 'tape')); return; }
+    if (/glass/.test(t)) { [[-.45, .3, .14, .26], [-.05, .3, .1, .2], [.35, .3, .12, .24], [-.3, .8, .09, .3], [.15, .8, .13, .22]].forEach(([u, v, r, h]) => Cyl(u, v, 0, r, h, 'acryl')); return; }
+    if (/pipettor/.test(t)) { P(-.5, .3, 0, -.1, .55, .18, 'tipbox'); Lay(-.3, .42, .2, .04, .5, 'steel'); P(.1, .2, 0, .6, 1.0, .1, 'white'); return; }
+    if (/stericup/.test(t)) { [[-.4, .35], [.1, .35], [-.4, .85], [.1, .85]].forEach(([u, v]) => { Cyl(u, v, 0, .2, .16, 'white'); Cyl(u, v, .16, .19, .1, 'tipbox'); }); return; }
+    [[-.6, .15], [0, .15], [-.3, .7]].forEach(([u, v]) => P(u, v, 0, u + .5, v + .45, .22, 'white'));
+  };
+  const buildDrawer = (L, j, label, edge, y, zc, sd, ry) => {
+    const key = `dr:${L}:${j}`, g = new THREE.Group(); g.position.set(edge, y, zc); S.add(g);
+    const X = v => -sd * (v + .06), T = `Bench ${L} drawer: ${label}`;
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .55), new THREE.MeshStandardMaterial({ map: drawerTex(label), roughness: .7 })); front.position.set(sd * .03, 0, 0); front.rotation.y = ry; g.add(front);
+    Object.assign(front.userData, { sel: key, noEq: true }); tip(front, T);
+    const fy = -.22, P = (u0, v0, y0, u1, v1, y1, m) => { const b = box(Math.min(X(v0), X(v1)), fy + y0, u0, Math.max(X(v0), X(v1)), fy + y1, u1, mat(m), false, g); b.userData.sel = key; b.userData.noEq = true; tip(b, T); return b; };
+    const Cyl = (u, v, y0, r, h, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), mat(m)); c.position.set(X(v), fy + y0 + h / 2, u); g.add(c); };
+    const Lay = (u, v, y, r, len, m, alongU) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat(m)); if (alongU) { c.rotation.x = Math.PI / 2; c.position.set(X(v), fy + y + r, u); } else { c.rotation.z = Math.PI / 2; c.position.set(X(v + len / 2 - .2), fy + y + r, u); } g.add(c); };
+    P(-.75, 0, -.02, .75, 1.3, 0, 'tray'); P(-.75, 0, 0, -.72, 1.3, .3, 'tray'); P(.72, 0, 0, .75, 1.3, .3, 'tray'); P(-.75, 1.27, 0, .75, 1.3, .3, 'tray');
+    fillDrawer(label, (u0, v0, y0, u1, v1, y1, m) => { const b = box(Math.min(X(v0), X(v1)), fy + y0, u0, Math.max(X(v0), X(v1)), fy + y1, u1, mat(m), false, g); return b; }, Cyl, Lay);
+    DRAWERS.push({ key, bench: L, label, g, edge, sd, a: 0, front });
+  };
+  ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].forEach((L, i) => {
+    const isl = i >> 1, left = i % 2 === 0, x0 = IX[isl], xc = x0 + IW / 2, sd = left ? -1 : 1, edge = left ? x0 : x0 + IW, info = BENCH_INFO[L] || {};
+    const ry = left ? -Math.PI / 2 : Math.PI / 2;
+    /* Pillar label: aisle letter and what the shelf holds. */
+    face(plate([[L, 70, 48, 800], ...(info.shelf ? [[info.shelf, 20, 104, 600]] : [])], '#15171a', '#f4f2ec'), 1.2, .6, xc + sd * .81, 7.2, Z0 + 2.65, ry);
+    /* Labelled drawers right after the pillar, top first. */
+    (info.drawers || []).slice(0, 2).forEach((d, j) => buildDrawer(L, j, d, edge, j === 0 ? 2.5 : 1.85, SZ0 + 1.1, sd, ry));
+    /* Equipment on the counter, placed in free stretches between the inventory's asset boxes. */
+    let z = SZ0 + 2.2;
+    (info.equipment || []).forEach(name => {
+      const md = MODELS[name]; if (!md) return;
+      const [len, dep, draw] = md, vx0 = Math.min(edge, edge - sd * (dep + .12)), vx1 = Math.max(edge, edge - sd * (dep + .12));
+      for (let tries = 0; tries < 60; tries++) { const hitR = occ.find(([a, b, c, d]) => a < vx1 && b > vx0 && c < z + len + .1 && d > z - .1); if (!hitR) break; z = hitR[3] + .15; }
+      if (z + len > Z1 - .3) return;
+      const ux = v => edge - sd * (v + .1), label = `Bench ${L} · ${name.replace(/ \(.*?\)$/, '')}`;
+      const B = (u0, v0, y0, u1, v1, y1, m) => { const xa = ux(v0), xb = ux(v1); tip(box(Math.min(xa, xb), CH + y0, z + u0, Math.max(xa, xb), CH + y1, z + u1, mat(m)), label); };
+      const Cy = (u, v, y0, r, h, m) => cylinder(r, h, ux(v), CH + y0, z + u, mat(m), label);
+      draw(B, Cy); occ.push([vx0, vx1, z, z + len]); z += len + .25;
+    });
+  });
+  /* Gas cylinder at aisle C and paper towel dispensers on the C and G pillars. */
+  cylinder(.32, 4.6, IX[1] - .45, 0, SZ0 + 2.5, mat('gasy'), 'Bench C · Gas cylinder');
+  cylinder(.32, 4.6, IX[1] + IW + .45, 0, SZ0 + 2.5, mat('gasg'), 'Bench D · Gas cylinder (plasma cleaner)');
+  [['C', 1, -1], ['G', 3, -1]].forEach(([L, isl, sd]) => tip(box(IX[isl] + IW / 2 + sd * .8 + sd * .35, 4.6, Z0 + 2.2, IX[isl] + IW / 2 + sd * .8, 5.6, Z0 + 3.1, mat('steel')), `Bench ${L} · Paper towel dispenser`));
+  tip(box(IX[0] + IW / 2 + .8, 4.4, Z0 + 2.1, IX[0] + IW / 2 + 1.3, 5.7, Z0 + 3.2, mat('beige')), 'Bench B · Wall cabinet');
   /* Named equipment: every hover tip with a code or a fixed name becomes a searchable, clickable object. */
   const GENERIC = new Set(['Oak pillar', 'Drying rack', 'Sink']);
   const EQ = [];
   HOV.forEach(m => {
-    const t = m.userData.tip; if (!t || GENERIC.has(t)) return;
+    const t = m.userData.tip; if (!t || GENERIC.has(t) || m.userData.noEq) return;
     let e = EQ.find(x => x.label === t);
     if (!e) { const [code, nm] = t.includes(' · ') ? t.split(' · ') : ['', t]; e = { key: 'eq:' + (EQ.length + 1), label: t, code, name: nm, meshes: [] }; EQ.push(e); }
     e.meshes.push(m); m.userData.eq = e.key;
@@ -319,6 +402,7 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
     const filtering = !!st.q || st.hz !== 'all' || st.onlyAlerts;
     DOORS.forEach(d => { d.userData.a = 0; });
     UNITS.forEach(u => { if (u.par !== S) { const want = st.sel === u.key || (filtering && recsOf(u).some(passes)); u.par.children.forEach(c => { if (DOORS.includes(c)) c.userData.a = want ? 1 : .55; }); } });
+    DRAWERS.forEach(d => { d.a = st.sel === d.key ? 1 : 0; });
     UNITS.forEach(u => { u.edge.visible = u.key === st.sel; }); EQ.forEach(e => { e.edge.visible = e.key === st.sel; });
     drawPills();
   }
@@ -350,10 +434,10 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
   /* Picking and hover. */
   const ray = new THREE.Raycaster(), mp = new THREE.Vector2();
   const recOf = h => { const o = h.object; return o.isInstancedMesh ? o.userData.unit?.items?.[o.userData.ids[h.instanceId]]?.r || null : null; };
-  const hit = e => { const r = canvas.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mp, cam); const b = ray.intersectObjects(BOT)[0]; if (b) return b; return ray.intersectObjects([...UNITS.map(u => u.pickMesh), ...HOV])[0]; };
+  const hit = e => { const r = canvas.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mp, cam); const b = ray.intersectObjects(BOT)[0]; if (b) return b; const q = ray.intersectObjects(HOV.filter(m => m.userData.eq || m.userData.sel))[0]; if (q) return q; return ray.intersectObjects([...UNITS.map(u => u.pickMesh), ...HOV])[0]; };
   let down = null, lastMove = 0;
   const onDown = e => { down = [e.clientX, e.clientY]; };
-  const onUp = e => { try { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = hit(e); if (!h) { onSelect(null, null); return; } const o = h.object; if (o.isInstancedMesh) { const rc = recOf(h); if (rc) onSelect(o.userData.unit.key, rc.id); } else if (o.userData.unit) onSelect(o.userData.unit.key, null); else if (o.userData.eq) onSelect(o.userData.eq, null); } catch (err) { console.warn(err); } };
+  const onUp = e => { try { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const h = hit(e); if (!h) { onSelect(null, null); return; } const o = h.object; if (o.isInstancedMesh) { const rc = recOf(h); if (rc) onSelect(o.userData.unit.key, rc.id); } else if (o.userData.unit) onSelect(o.userData.unit.key, null); else if (o.userData.sel) onSelect(o.userData.sel, null); else if (o.userData.eq) onSelect(o.userData.eq, null); } catch (err) { console.warn(err); } };
   const onMove = e => {
     const t = performance.now(); if (t - lastMove < 40 || e.pointerType === 'touch') return; lastMove = t;
     let h = null; try { h = hit(e); } catch { h = null; }
@@ -368,8 +452,12 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
   let fly = null;
   const flyTo = (p, t) => { fly = { p0: cam.position.clone(), t0: C.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), k: 0 }; };
   function focus(key, id) {
+    const dw = DRAWERS.find(x => x.key === key);
+    if (dw) { const c = new THREE.Vector3(dw.edge + dw.sd * .55, dw.g.position.y - .05, dw.g.position.z); const k = stage.clientWidth < 560 ? 1.7 : 1; flyTo([c.x + dw.sd * 3.2 * k, c.y + 3.3 * k, c.z + 2.4 * k], [c.x, c.y, c.z]); return; }
     const e = EQ.find(x => x.key === key);
-    if (e) { const c = e.box.getCenter(new THREE.Vector3()), d = Math.max(6, e.box.getSize(new THREE.Vector3()).length() * 1.6); flyTo([c.x - d * .2, c.y + d * .45, c.z + d], [c.x, c.y, c.z]); return; }
+    if (e) { const c = e.box.getCenter(new THREE.Vector3()), d = Math.max(6, e.box.getSize(new THREE.Vector3()).length() * 1.6); const isl = IX.findIndex(x => c.x >= x - .2 && c.x <= x + IW + .2);
+      if (isl >= 0 && c.z > Z0) { const sd = c.x < IX[isl] + IW / 2 ? -1 : 1; flyTo([c.x + sd * d * .85, c.y + d * .5, c.z + d * .45], [c.x, c.y, c.z]); return; }
+      flyTo([c.x - d * .2, c.y + d * .45, c.z + d], [c.x, c.y, c.z]); return; }
     const u = UNITS.find(x => x.key === key); if (!u || !u.face) return;
     const it = id != null && u.items ? u.items.find(i => i.r.id === id) : null;
     const c = new THREE.Vector3(), n = new THREE.Vector3(u.face[0], 0, u.face[1]).applyQuaternion(u.par.quaternion); let dist;
@@ -392,6 +480,7 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
   let raf = 0;
   const loop = () => {
     if (fly) { fly.k = reduce ? 1 : Math.min(1, fly.k + .035); const e = 1 - Math.pow(1 - fly.k, 3); cam.position.lerpVectors(fly.p0, fly.p1, e); C.target.lerpVectors(fly.t0, fly.t1, e); if (fly.k >= 1) fly = null; }
+    DRAWERS.forEach(d => { const tgt = d.edge + d.sd * 1.15 * d.a, cur = d.g.position.x; d.g.position.x = reduce ? tgt : cur + (tgt - cur) * .1; });
     DOORS.forEach(d => { const tgt = d.userData.dir * -1.85 * d.userData.a, cur = d.rotation.y; d.rotation.y = reduce ? tgt : cur + (tgt - cur) * .12; });
     try { C.update(); R.render(S, cam); placePills(); } catch (err) { console.warn(err); }
     raf = requestAnimationFrame(loop);
@@ -402,6 +491,7 @@ export function createLabScene({ stage, canvas, labelsEl, tipEl, onSelect }) {
 
   return {
     units: UNITS.map(({ key, name, letter, chem, where }) => ({ key, name, letter, chem, where })),
+    drawers: DRAWERS.map(({ key, bench, label }) => ({ key, bench, label, name: label, where: `Bench ${bench} drawer` })),
     equipment: EQ.map(({ key, code, name, where }) => ({ key, code, name, where })),
     setData(records, locNames) { names = locNames || {}; byLoc = {}; records.forEach(r => (byLoc[r.loc] = byLoc[r.loc] || []).push(r)); buildBottles(); recolor(); },
     setState(next) { st = { ...st, ...next }; recolor(); },

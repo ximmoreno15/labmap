@@ -14,6 +14,39 @@ function Img({ id, w, alt, className, fallback }) {
   return <img className={className} src={thumb(id, w)} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
 }
 
+const WIKI = [
+  [/falcon/, ['Centrifuge tube']], [/eppendorf|microtube/, ['Microcentrifuge tube', 'Eppendorf tube', 'Centrifuge tube']], [/cryo/, ['Cryovial', 'Vial']], [/vial/, ['Vial']],
+  [/parafilm/, ['Parafilm']], [/serological/, ['Serological pipette', 'Graduated pipette']], [/micropipette/, ['Micropipette', 'Pipette']], [/tip/, ['Pipette tip', 'Pipette']],
+  [/kimwipe/, ['Kimwipes', 'Kimtech']], [/autoclave/, ['Autoclave tape', 'Autoclave']], [/glass/, ['Laboratory glassware', 'Beaker (laboratory equipment)']],
+  [/pipettor/, ['Pipette controller', 'Pipette']], [/stericup/, ['Vacuum filtration', 'Filtration']], [/petri/, ['Petri dish']],
+];
+const wikiCache = {};
+async function wikiPhoto(label) {
+  const t = label.toLowerCase(), hit = WIKI.find(([re]) => re.test(t)); if (!hit) return null;
+  if (t in wikiCache) return wikiCache[t];
+  for (const title of hit[1]) {
+    try {
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+      if (!r.ok) continue; const d = await r.json(); const src = d.originalimage?.source || d.thumbnail?.source;
+      if (src) return (wikiCache[t] = { src: d.thumbnail?.source || src, title: d.title, url: d.content_urls?.desktop?.page, text: d.extract });
+    } catch { /* offline or blocked: show the 3D view only */ }
+  }
+  return (wikiCache[t] = null);
+}
+function DrawerView({ d, onBench, goHome }) {
+  const [w, setW] = useState(undefined);
+  useEffect(() => { let on = true; setW(undefined); wikiPhoto(d.label).then(x => on && setW(x)); return () => { on = false; }; }, [d.label]);
+  return <>
+    <button className="back" onClick={goHome}>← Home</button>
+    {w?.src && <div className="hero"><img className="hero-img" src={w.src} alt={`Reference photo: ${w.title}`} referrerPolicy="no-referrer" /></div>}
+    <div className="kicker">Drawer · Bench {d.bench}</div>
+    <h2>{d.label}</h2>
+    <p className="muted">The drawer is open on the map. {w?.src ? 'Reference photo from Wikipedia; the brand in the lab may look different.' : ''}</p>
+    {w?.text && <section><h3>What it is</h3><p>{w.text.split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.')}</p>{w.url && <a className="hero-open" style={{ position: 'static' }} href={w.url} target="_blank" rel="noopener noreferrer">Wikipedia: {w.title} ↗</a>}</section>}
+    <div style={{ marginTop: 14 }}><button className="btn" onClick={onBench}>Bench {d.bench}</button></div>
+  </>;
+}
+
 function Badge({ h }) {
   return <span className={`badge b-${h}`}><i style={{ background: HV[h] }} />{LABEL[h] || h}</span>;
 }
@@ -89,12 +122,15 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
   const equip = units.filter(u => u.equip).sort((a, b) => (a.code || 'zz').localeCompare(b.code || 'zz') || a.name.localeCompare(b.name));
   const eqRow = e => <button key={e.key} className="row slim" onClick={() => select(e.key)}><span className="ico">⌂</span><span className="row-txt"><span className="row-name">{e.name}</span><span className="row-sub">{[e.code, e.where].filter(Boolean).join(' · ')}</span></span></button>;
   const eqSel = view.sel && units.find(u => u.equip && u.key === view.sel);
+  const drSel = view.sel && units.find(u => u.drawer && u.key === view.sel);
   const rec = openId != null && records.find(r => r.id === openId);
   let body;
 
   if (rec) {
     const u = unitForLoc(rec.loc);
     body = <Detail r={rec} locName={locs[rec.loc]?.name} onBack={() => setOpenId(null)} onShow={() => u && select(u.key, rec.id)} onLoc={() => { setOpenId(null); openLoc(rec.loc); }} />;
+  } else if (drSel) {
+    body = <DrawerView d={drSel} goHome={goHome} onBench={() => select('S' + drSel.bench)} />;
   } else if (eqSel) {
     body = (
       <>
@@ -127,7 +163,7 @@ export default function Panel({ inv, error, view, setView, units, openId, setOpe
         {u?.letter && BENCH_INFO[u.letter] && (() => { const b = BENCH_INFO[u.letter]; return <>
           {b.shelf && <section><h3>Shelf label</h3><p>{b.shelf}</p></section>}
           {b.equipment?.length > 0 && <section><h3>On the counter</h3><div className="tags">{b.equipment.map(x => <span key={x}>{x}</span>)}</div></section>}
-          {b.drawers?.length > 0 && <section><h3>Drawers</h3><div className="tags">{b.drawers.map(x => <span key={x}>{x}</span>)}</div></section>}
+          {b.drawers?.length > 0 && <section><h3>Drawers</h3><div className="tags">{b.drawers.map((x, j) => j < 2 ? <button key={x} className="tag-btn" onClick={() => select(`dr:${u.letter}:${j}`)}>{x} ›</button> : <span key={x}>{x}</span>)}</div></section>}
           {b.below?.length > 0 && <section><h3>Under the counter</h3><div className="tags">{b.below.map(x => <span key={x}>{x}</span>)}</div></section>}
         </>; })()}
         {sup && <section><h3>Supplies here</h3><div className="tags">{sup.map(s => <span key={s}>{s}</span>)}</div></section>}
